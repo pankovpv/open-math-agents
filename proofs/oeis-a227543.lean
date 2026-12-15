@@ -19,105 +19,37 @@ open PowerSeries
 -- is the recursion of the table. Hence P f n k = [x^k] W (n-k+1) for k <= n (lemma key, by
 -- induction on n and then on k), and k = n gives the claim.
 
-namespace OMA.A227543
-
-/-- The product of the first `h` tails of the continued fraction. -/
-noncomputable def W {R : Type} [CommRing R] (B : ℕ → PowerSeries R) (h : ℕ) : PowerSeries R :=
-  ∏ i ∈ Finset.range h, B i
-
-theorem W_succ {R : Type} [CommRing R] (B : ℕ → PowerSeries R) (h : ℕ) :
-    W B (h + 1) = W B h * B h := by
-  unfold W
-  rw [Finset.prod_range_succ]
-
-theorem P_zero {R : Type} [CommRing R] (f : ℕ → R) (n : ℕ) :
-    OMA.S_oeis_a227543.P f n 0 = 1 := by
-  cases n <;> simp [OMA.S_oeis_a227543.P]
-
-theorem P_succ {R : Type} [CommRing R] (f : ℕ → R) (n k : ℕ) :
-    OMA.S_oeis_a227543.P f (n + 1) (k + 1)
-      = if n + 1 < k + 1 then 0
-        else OMA.S_oeis_a227543.P f n (k + 1) + f (n - k) * OMA.S_oeis_a227543.P f (n + 1) k := by
-  rw [OMA.S_oeis_a227543.P]
-
-theorem P_gt {R : Type} [CommRing R] (f : ℕ → R) (n k : ℕ) (h : n < k) :
-    OMA.S_oeis_a227543.P f n k = 0 := by
-  cases k with
-  | zero => omega
-  | succ k =>
-    cases n with
-    | zero => simp [OMA.S_oeis_a227543.P]
-    | succ n => rw [P_succ, if_pos h]
-
-/-- The functional equation of the tails, multiplied out. -/
-theorem W_rec {R : Type} [CommRing R] (f : ℕ → R) (B : ℕ → PowerSeries R)
-    (hB : ∀ k : ℕ, B k * (1 - C (f k) * X * B (k + 1)) = 1) (h : ℕ) :
-    W B (h + 1) = W B h + C (f h) * (X * W B (h + 2)) := by
-  have e2 : W B (h + 2) = W B h * B h * B (h + 1) := by
-    rw [W_succ B (h + 1), W_succ B h]
-  rw [e2, W_succ B h]
-  linear_combination (W B h) * hB h
-
-theorem const_B {R : Type} [CommRing R] (f : ℕ → R) (B : ℕ → PowerSeries R)
-    (hB : ∀ k : ℕ, B k * (1 - C (f k) * X * B (k + 1)) = 1) (k : ℕ) :
-    constantCoeff (B k) = 1 := by
-  simpa using congrArg constantCoeff (hB k)
-theorem const_W {R : Type} [CommRing R] (f : ℕ → R) (B : ℕ → PowerSeries R)
-    (hB : ∀ k : ℕ, B k * (1 - C (f k) * X * B (k + 1)) = 1) (h : ℕ) :
-    coeff 0 (W B h) = 1 := by
-  rw [coeff_zero_eq_constantCoeff_apply]
-  unfold W
-  rw [map_prod]
-  exact Finset.prod_eq_one (fun i _ => const_B f B hB i)
-
-theorem coeff_rec {R : Type} [CommRing R] (f : ℕ → R) (B : ℕ → PowerSeries R)
-    (hB : ∀ k : ℕ, B k * (1 - C (f k) * X * B (k + 1)) = 1) (h k : ℕ) :
-    coeff (k + 1) (W B (h + 1))
-      = coeff (k + 1) (W B h) + f h * coeff k (W B (h + 2)) := by
-  rw [W_rec f B hB h, map_add, coeff_C_mul, coeff_succ_X_mul]
-
-/-- The table entry is a coefficient of a product of tails. -/
-theorem key {R : Type} [CommRing R] (f : ℕ → R) (B : ℕ → PowerSeries R)
-    (hB : ∀ k : ℕ, B k * (1 - C (f k) * X * B (k + 1)) = 1) :
-    ∀ n k : ℕ, k ≤ n →
-      OMA.S_oeis_a227543.P f n k = coeff k (W B (n - k + 1)) := by
-  intro n
-  induction n with
-  | zero =>
-    intro k hk
-    have hk0 : k = 0 := by omega
-    subst hk0
-    rw [P_zero, const_W f B hB]
-  | succ n ihn =>
-    intro k
-    induction k with
-    | zero =>
-      intro _
-      rw [P_zero, const_W f B hB]
-    | succ k ihk =>
-      intro hk
-      have hkn : k ≤ n := by omega
-      have h1 : OMA.S_oeis_a227543.P f (n + 1) k
-          = coeff k (W B (n - k + 2)) := by
-        simpa only [show n + 1 - k + 1 = n - k + 2 by omega] using ihk (by omega)
-      have h2 : OMA.S_oeis_a227543.P f n (k + 1)
-          = coeff (k + 1) (W B (n - k)) := by
-        by_cases hlt : k < n
-        · simpa only [show n - (k + 1) + 1 = n - k by omega] using ihn (k + 1) (by omega)
-        · have hkeq : k = n := by omega
-          subst hkeq
-          rw [P_gt f k (k + 1) (by omega)]
-          have e : k - k = 0 := by omega
-          rw [e]
-          unfold W
-          rw [Finset.prod_range_zero, coeff_one]
-          simp
-      have hnot : ¬ (n + 1 < k + 1) := by omega
-      have e3 : n + 1 - (k + 1) + 1 = n - k + 1 := by omega
-      rw [P_succ, if_neg hnot, h1, h2, e3, coeff_rec f B hB (n - k) k]
-
-end OMA.A227543
-
+open OMA.S_oeis_a227543 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a227543.main := by
   intro R _ f B hB n
-  simpa [OMA.A227543.W] using (OMA.A227543.key f B hB n n (le_refl n)).symm
+  let W (h : ℕ) := ∏ i ∈ Finset.range h, B i
+  have hW0 (h : ℕ) : coeff 0 (W h) = 1 := by
+    rw [coeff_zero_eq_constantCoeff_apply, map_prod]
+    exact Finset.prod_eq_one fun i _ => by simpa using congrArg constantCoeff (hB i)
+  have hkey : ∀ m k, k ≤ m → P f m k = coeff k (W (m - k + 1)) := by
+    intro m
+    induction m with
+    | zero =>
+      intro k hk
+      obtain rfl : k = 0 := by omega
+      simp [P, hW0]
+    | succ m ihm =>
+      intro k
+      induction k with
+      | zero => intro _; simp [P, hW0]
+      | succ k ihk =>
+        intro hk
+        have h1 : P f (m + 1) k = coeff k (W (m - k + 2)) := by
+          simpa only [show m + 1 - k + 1 = m - k + 2 by omega] using ihk (by omega)
+        have h2 : P f m (k + 1) = coeff (k + 1) (W (m - k)) := by
+          by_cases hlt : k < m
+          · simpa only [show m - (k + 1) + 1 = m - k by omega] using ihm (k + 1) (by omega)
+          · obtain rfl : k = m := by omega
+            have h0 : P f k (k + 1) = 0 := by cases k <;> simp [P]
+            simp [h0, W, coeff_one]
+        have hrec : W (m - k + 1) = W (m - k) + C (f (m - k)) * (X * W (m - k + 2)) := by
+          simp only [W, Finset.prod_range_succ]
+          linear_combination (∏ i ∈ Finset.range (m - k), B i) * hB (m - k)
+        rw [P, if_neg (by omega), h1, h2, show m + 1 - (k + 1) + 1 = m - k + 1 by omega,
+          hrec, map_add, coeff_C_mul, coeff_succ_X_mul]
+  simpa [W] using (hkey n n le_rfl).symm

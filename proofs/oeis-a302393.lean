@@ -17,131 +17,52 @@ u(n + 4) = u(n) + 18. Barker's operator is (E^5 - E^4 - E + 1)(E^2 - 1), and the
 annihilate it.
 -/
 
-namespace PA302393
-
-theorem icc_range (m : ℕ) (f : ℕ → ℕ) :
-    ∑ k ∈ Icc 1 m, f k = ∑ t ∈ range m, f (t + 1) := by
-  induction m with
-  | zero => simp
-  | succ m ih => rw [sum_Icc_succ_top (by omega), ih, sum_range_succ]
-
-theorem icc_range' (k X : ℕ) (f : ℕ → ℕ) :
-    ∑ i ∈ Icc k X, f i = ∑ j ∈ range (X + 1 - k), f (k + j) := by
-  rw [← Ico_add_one_right_eq_Icc, sum_Ico_eq_sum_range]
-
-/-- Number of odd parts among `x, y, z`. -/
-def wo (x y z : ℕ) : ℕ := x % 2 + y % 2 + z % 2
-
-/-- Number of even parts among `x, y, z`. -/
-def we (x y z : ℕ) : ℕ := (x + 1) % 2 + (y + 1) % 2 + (z + 1) % 2
-
-def GO (m k : ℕ) : ℕ :=
-  ∑ j ∈ range ((m - k) / 2 + 1 - k), wo k (k + j) (m - (k + j) - k)
-
-def GE (m k : ℕ) : ℕ :=
-  ∑ j ∈ range ((m - k) / 2 + 1 - k), we k (k + j) (m - (k + j) - k)
-
-def FO (m : ℕ) : ℕ := ∑ t ∈ range (m / 3), GO m (t + 1)
-
-def FE (m : ℕ) : ℕ := ∑ t ∈ range (m / 3), GE m (t + 1)
-
-def u (n : ℕ) : ℕ := GE (3 * n + 6) 1 + GO (3 * n + 3) 1
-
-theorem a_eq (n : ℕ) : OMA.S_oeis_a302393.a n = FE (3 * n) := by
-  unfold OMA.S_oeis_a302393.a FE
-  rw [show 3 * n / 3 = n by omega, icc_range]
-  refine sum_congr rfl fun t _ => ?_
-  rw [icc_range']
-  rfl
-
-theorem GO_shift (m t : ℕ) : GO (m + 3) (t + 2) = GE m (t + 1) := by
-  unfold GO GE
-  rw [show (m + 3 - (t + 2)) / 2 + 1 - (t + 2) = (m - (t + 1)) / 2 + 1 - (t + 1) by omega]
-  refine sum_congr rfl fun j hj => ?_
-  rw [mem_range] at hj
-  unfold wo we
-  omega
-
-theorem GE_shift (m t : ℕ) : GE (m + 3) (t + 2) = GO m (t + 1) := by
-  unfold GO GE
-  rw [show (m + 3 - (t + 2)) / 2 + 1 - (t + 2) = (m - (t + 1)) / 2 + 1 - (t + 1) by omega]
-  refine sum_congr rfl fun j hj => ?_
-  rw [mem_range] at hj
-  unfold wo we
-  omega
-
-theorem FO_succ (m : ℕ) : FO (m + 3) = GO (m + 3) 1 + FE m := by
-  unfold FO FE
-  rw [show (m + 3) / 3 = m / 3 + 1 by omega, sum_range_succ', add_comm]
-  congr 1
-  exact sum_congr rfl fun t _ => GO_shift m t
-
-theorem FE_succ (m : ℕ) : FE (m + 3) = GE (m + 3) 1 + FO m := by
-  unfold FO FE
-  rw [show (m + 3) / 3 = m / 3 + 1 by omega, sum_range_succ', add_comm]
-  congr 1
-  exact sum_congr rfl fun t _ => GE_shift m t
-
-theorem step (n : ℕ) : FE (3 * n + 6) = FE (3 * n) + u n := by
-  rw [show 3 * n + 6 = 3 * n + 3 + 3 by omega, FE_succ, FO_succ]
-  unfold u
-  rw [show 3 * n + 3 + 3 = 3 * n + 6 by omega]
-  ring
-
-theorem GO_twelve (m : ℕ) (hm : 1 ≤ m) : GO (m + 12) 1 = GO m 1 + 12 := by
-  unfold GO
-  rw [show (m + 12 - 1) / 2 + 1 - 1 = (m - 1) / 2 + 1 - 1 + 6 by omega]
-  rw [sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ,
-    sum_range_succ, sum_range_succ]
-  have hs : ∑ x ∈ range ((m - 1) / 2 + 1 - 1), wo 1 (1 + x) (m + 12 - (1 + x) - 1) =
-      ∑ x ∈ range ((m - 1) / 2 + 1 - 1), wo 1 (1 + x) (m - (1 + x) - 1) :=
-    sum_congr rfl fun x hx => by
-      rw [mem_range] at hx
-      unfold wo
-      omega
-  rw [hs]
-  unfold wo
-  omega
-
-theorem GE_twelve (m : ℕ) (hm : 1 ≤ m) : GE (m + 12) 1 = GE m 1 + 6 := by
-  unfold GE
-  rw [show (m + 12 - 1) / 2 + 1 - 1 = (m - 1) / 2 + 1 - 1 + 6 by omega]
-  rw [sum_range_succ, sum_range_succ, sum_range_succ, sum_range_succ,
-    sum_range_succ, sum_range_succ]
-  have hs : ∑ x ∈ range ((m - 1) / 2 + 1 - 1), we 1 (1 + x) (m + 12 - (1 + x) - 1) =
-      ∑ x ∈ range ((m - 1) / 2 + 1 - 1), we 1 (1 + x) (m - (1 + x) - 1) :=
-    sum_congr rfl fun x hx => by
-      rw [mem_range] at hx
-      unfold we
-      omega
-  rw [hs]
-  unfold we
-  omega
-
-theorem u_four (n : ℕ) : u (n + 4) = u n + 18 := by
-  unfold u
-  rw [show 3 * (n + 4) + 6 = 3 * n + 6 + 12 by ring, show 3 * (n + 4) + 3 = 3 * n + 3 + 12 by ring,
-    GE_twelve _ (by omega), GO_twelve _ (by omega)]
-  ring
-
-theorem step_int (n : ℕ) : (FE (3 * n + 6) : ℤ) = (FE (3 * n) : ℤ) + (u n : ℤ) := by
-  exact_mod_cast step n
-
-theorem u_four_int (n : ℕ) : (u (n + 4) : ℤ) = (u n : ℤ) + 18 := by
-  exact_mod_cast u_four n
-
-end PA302393
-
 theorem OMA.solution : type_of% @OMA.S_oeis_a302393.main := by
+  let G (p m k : ℕ) := ∑ j ∈ range ((m - k) / 2 + 1 - k),
+    ((k + p) % 2 + (k + j + p) % 2 + (m - (k + j) - k + p) % 2)
+  let F (p m : ℕ) := ∑ t ∈ range (m / 3), G p m (t + 1)
+  have hF2 (p m : ℕ) : F (p + 2) m = F p m :=
+    sum_congr rfl fun _ _ => sum_congr rfl fun _ _ => by omega
+  have hG2 (p m k : ℕ) : G (p + 2) m k = G p m k :=
+    sum_congr rfl fun _ _ => by omega
+  have hF (p m : ℕ) : F p (m + 3) = G p (m + 3) 1 + F (p + 1) m := by
+    dsimp only [F]
+    rw [show (m + 3) / 3 = m / 3 + 1 by omega, sum_range_succ', add_comm]
+    congr 1
+    refine sum_congr rfl fun t _ => ?_
+    simp only [G, show (m + 3 - (t + 2)) / 2 + 1 - (t + 2) = (m - (t + 1)) / 2 + 1 - (t + 1) by omega]
+    exact sum_congr rfl fun j hj => by rw [mem_range] at hj; omega
+  have hG12 (p m : ℕ) (hm : 1 ≤ m) : G p (m + 12) 1 = G p m 1 + (12 - 6 * (p % 2)) := by
+    simp only [G, show (m + 12 - 1) / 2 + 1 - 1 = (m - 1) / 2 + 1 - 1 + 6 by omega]
+    iterate 6 rw [sum_range_succ]
+    rw [show ∑ x ∈ range ((m - 1) / 2 + 1 - 1), ((1 + p) % 2 + (1 + x + p) % 2 + (m + 12 - (1 + x) - 1 + p) % 2) =
+      ∑ x ∈ range ((m - 1) / 2 + 1 - 1), ((1 + p) % 2 + (1 + x + p) % 2 + (m - (1 + x) - 1 + p) % 2) from
+      sum_congr rfl fun x hx => by rw [mem_range] at hx; omega]
+    omega
+  have ha (n : ℕ) : OMA.S_oeis_a302393.a n = F 1 (3 * n) := by
+    simp only [OMA.S_oeis_a302393.a, F, G, show 3 * n / 3 = n by omega, ← Ico_add_one_right_eq_Icc,
+      sum_Ico_eq_sum_range]
+    exact sum_congr rfl fun t _ => by rw [show 1 + t = t + 1 by omega]
+  have hstep (n : ℕ) : (F 1 (3 * n + 6) : ℤ) = F 1 (3 * n) + (G 1 (3 * n + 6) 1 + G 0 (3 * n + 3) 1 : ℕ) := by
+    have : F 1 (3 * n + 6) = F 1 (3 * n) + (G 1 (3 * n + 6) 1 + G 0 (3 * n + 3) 1) := by
+      rw [show 3 * n + 6 = 3 * n + 3 + 3 by omega, hF, hF, hG2, hF2]; ring
+    exact_mod_cast this
+  have hu4 (n : ℕ) : ((G 1 (3 * (n + 4) + 6) 1 + G 0 (3 * (n + 4) + 3) 1 : ℕ) : ℤ) =
+      (G 1 (3 * n + 6) 1 + G 0 (3 * n + 3) 1 : ℕ) + 18 := by
+    have : G 1 (3 * (n + 4) + 6) 1 + G 0 (3 * (n + 4) + 3) 1 =
+        G 1 (3 * n + 6) 1 + G 0 (3 * n + 3) 1 + 18 := by
+      rw [show 3 * (n + 4) + 6 = 3 * n + 6 + 12 by ring, show 3 * (n + 4) + 3 = 3 * n + 3 + 12 by ring,
+        hG12 1 _ (by omega), hG12 0 _ (by omega)]; omega
+    exact_mod_cast this
   intro n hn
   obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  simp only [PA302393.a_eq]
+  simp only [ha]
   simp
-  have r0 := PA302393.step_int (m + 1)
-  have r1 := PA302393.step_int (m + 2)
-  have r4 := PA302393.step_int (m + 5)
-  have r5 := PA302393.step_int (m + 6)
-  have q0 := PA302393.u_four_int (m + 1)
-  have q1 := PA302393.u_four_int (m + 2)
+  have r0 := hstep (m + 1)
+  have r1 := hstep (m + 2)
+  have r4 := hstep (m + 5)
+  have r5 := hstep (m + 6)
+  have q0 := hu4 (m + 1)
+  have q1 := hu4 (m + 2)
   ring_nf at *
   linear_combination r0 - r1 - r4 + r5 + q1 - q0
