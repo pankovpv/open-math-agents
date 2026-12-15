@@ -2,104 +2,21 @@ import OMAStatements.S_oeis_a400868
 import Mathlib.Data.Finset.Card
 import Mathlib.Order.Monotone.Basic
 
--- Original formal disproof credit @simondev-yt-bot.
--- A ranked deal projects to a 20-round cycle after a finite lead-in.
-
-namespace OA400868
+-- Credit: @simondev-yt-bot.
 
 open OMA.S_oeis_a400868
 
-def cmap (c : ℕ → ℕ) (s : Position) : Position :=
-  (s.1.map c, s.2.map c)
+private def cmap (c : ℕ → ℕ) (s : Position) : Position := (s.1.map c, s.2.map c)
 
 private def strict : Position → Bool
   | (a :: _, b :: _) => decide (a ≠ b)
   | _ => false
 
-/-- Check that each of the first `length` rounds has two distinct front categories. -/
-def traceOK : ℕ → Position → Bool
+private def traceOK : ℕ → Position → Bool
   | 0, _ => true
-  | length + 1, s => strict s && traceOK length (move s)
+  | n + 1, s => strict s && traceOK n (move s)
 
-private theorem category_step {c : ℕ → ℕ} (hc : Monotone c) {s : Position}
-    (hs : strict (cmap c s) = true) :
-    live s = true ∧ cmap c (move s) = move (cmap c s) := by
-  obtain ⟨xs, ys⟩ := s
-  cases xs with
-  | nil => simp [cmap, strict] at hs
-  | cons a as =>
-    cases ys with
-    | nil => simp [cmap, strict] at hs
-    | cons b bs =>
-      have hne : c a ≠ c b := by simpa [cmap, strict] using hs
-      have hcompare : c b < c a ↔ b < a :=
-        ⟨fun h => lt_of_not_ge (fun hba => (not_lt_of_ge (hc hba)) h),
-          fun h => lt_of_le_of_ne (hc h.le) hne.symm⟩
-      by_cases h : b < a <;> simp [live, cmap, move, hcompare, h]
-
-private theorem after_add (k t : ℕ) (s : Position) :
-    after (k + t) s = after t (after k s) := by
-  induction k generalizing s with
-  | zero => simp [after]
-  | succ k ih =>
-    simpa only [Nat.succ_add, after] using ih (move s)
-
-private theorem trace_transport {c : ℕ → ℕ} (hc : Monotone c)
-    (k : ℕ) (s : Position) (hs : traceOK k (cmap c s) = true) :
-    cmap c (after k s) = after k (cmap c s) ∧
-    ∀ t < k, live (after t s) = true := by
-  induction k generalizing s with
-  | zero => simp [after]
-  | succ k ih =>
-    have hparts : strict (cmap c s) = true ∧
-        traceOK k (move (cmap c s)) = true := by simpa [traceOK] using hs
-    obtain ⟨hcurrent, hmove⟩ := category_step hc hparts.1
-    have hnext : traceOK k (cmap c (move s)) = true := hmove.symm ▸ hparts.2
-    obtain ⟨hlast, hlive⟩ := ih (move s) hnext
-    refine ⟨?_, ?_⟩
-    · simpa only [after, hmove] using hlast
-    · intro t ht
-      cases t with
-      | zero => exact hcurrent
-      | succ t => exact hlive t (Nat.lt_of_succ_lt_succ ht)
-
-/-- A finite strict category prefix leading to a strict category cycle
-certifies that the original ranked deal is endless. -/
-theorem endless_of_category_certificate {c : ℕ → ℕ} (hc : Monotone c) {s : Position}
-    {start period : ℕ} (hperiod : 0 < period)
-    (hstart : traceOK start (cmap c s) = true)
-    (hcycle : traceOK period (after start (cmap c s)) = true)
-    (hreturn : after period (after start (cmap c s)) = after start (cmap c s)) :
-    endless s := by
-  have loop : ∀ t (p : Position), cmap c p = after start (cmap c s) →
-      live (after t p) = true := by
-    intro t
-    induction t using Nat.strong_induction_on with
-    | h t ih =>
-      intro p hp
-      have hcert : traceOK period (cmap c p) = true := by rwa [hp]
-      obtain ⟨hmap, hlive⟩ := trace_transport hc period p hcert
-      by_cases ht : t < period
-      · exact hlive t ht
-      · rw [show t = period + (t - period) by omega, after_add]
-        apply ih (t - period) (by omega)
-        rw [hmap, hp, hreturn]
-  obtain ⟨hmap, hlive⟩ := trace_transport hc start s hstart
-  intro t
-  by_cases ht : t < start
-  · exact hlive t ht
-  · rw [show t = start + (t - start) by omega, after_add]
-    exact loop (t - start) (after start s) hmap
-
-private def category (r : ℕ) : ℕ :=
-  (({6, 19, 50, 86, 99, 120, 126} : Finset ℕ).filter (· < r)).card
-
-private theorem category_mono : Monotone category := by
-  intro a b hab
-  apply Finset.card_le_card
-  intro t ht
-  rw [Finset.mem_filter] at ht ⊢
-  exact ⟨ht.1, ht.2.trans_le hab⟩
+private def cat (r : ℕ) : ℕ := (({6, 19, 50, 86, 99, 120, 126} : Finset ℕ).filter (· < r)).card
 
 private def deal : Position :=
   ([24, 54, 25, 89, 56, 105, 2, 10, 27, 11, 29, 60, 30, 91, 62, 108, 3, 12, 32, 13, 34, 66, 35, 93,
@@ -109,24 +26,46 @@ private def deal : Position :=
     109, 110, 123, 36, 69, 70, 38, 71, 94, 73, 112, 113, 124, 41, 75, 76, 43, 77, 96, 79, 115, 116,
     125, 46, 81, 82, 48, 83, 98, 85, 118, 119, 126, 1, 21, 8, 51, 22, 52, 9, 23])
 
-private theorem deal_ordinary : ordinary 128 deal := by
-  unfold ordinary
-  decide +kernel
-
-private theorem start_trace : traceOK 56 (cmap category deal) = true := by decide +kernel
-private theorem period_trace : traceOK 20 (after 56 (cmap category deal)) = true := by decide +kernel
-
-private theorem period_returns :
-    after 20 (after 56 (cmap category deal)) = after 56 (cmap category deal) := by
-  decide +kernel
-
-private theorem counterexample : ¬ (type_of% @OMA.S_oeis_a400868.main) := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a400868.main) := by
+  have hc : Monotone cat := fun a b hab => Finset.card_le_card fun t ht =>
+    Finset.mem_filter.2 ⟨(Finset.mem_filter.1 ht).1, (Finset.mem_filter.1 ht).2.trans_le hab⟩
+  have hadd k t : ∀ s, after (k + t) s = after t (after k s) := by
+    induction k with
+    | zero => intro s; simp [after]
+    | succ k ih => intro s; simpa only [Nat.succ_add, after] using ih (move s)
+  have htr k : ∀ s, traceOK k (cmap cat s) = true → cmap cat (after k s) = after k (cmap cat s) ∧ ∀ t < k, live (after t s) = true := by
+    induction k with
+    | zero => intro s _; simp [after]
+    | succ k ih =>
+      intro s hs
+      have hp : strict (cmap cat s) = true ∧ traceOK k (move (cmap cat s)) = true := by simpa [traceOK] using hs
+      have hst : live s = true ∧ cmap cat (move s) = move (cmap cat s) := by
+        rcases s with ⟨_ | ⟨a, as⟩, _ | ⟨b, bs⟩⟩
+        · simp [cmap, strict] at hp
+        · simp [cmap, strict] at hp
+        · simp [cmap, strict] at hp
+        · have hne : cat a ≠ cat b := by simpa [cmap, strict] using hp.1
+          have hcmp : cat b < cat a ↔ b < a :=
+            ⟨fun h => lt_of_not_ge fun hba => not_lt_of_ge (hc hba) h, fun h => lt_of_le_of_ne (hc h.le) hne.symm⟩
+          by_cases h : b < a <;> simp [live, cmap, move, hcmp, h]
+      obtain ⟨hlast, hlive⟩ := ih (move s) (hst.2.symm ▸ hp.2)
+      exact ⟨by simpa only [after, hst.2] using hlast, fun t ht => by cases t with | zero => exact hst.1 | succ t => exact hlive t (Nat.lt_of_succ_lt_succ ht)⟩
+  have hord : ordinary 128 deal := by unfold ordinary; decide +kernel
+  have hst : traceOK 56 (cmap cat deal) = true := by decide +kernel
+  have hcy : traceOK 20 (after 56 (cmap cat deal)) = true := by decide +kernel
+  have hret : after 20 (after 56 (cmap cat deal)) = after 56 (cmap cat deal) := by decide +kernel
   intro h
-  have hEnds := (h 128 (by decide)).2 ⟨7, by decide⟩
-  exact hEnds ⟨deal, deal_ordinary,
-    endless_of_category_certificate category_mono (start := 56) (period := 20) (by decide)
-      start_trace period_trace period_returns⟩
-
-end OA400868
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a400868.main) := OA400868.counterexample
+  refine (h 128 (by decide)).2 ⟨7, by decide⟩ ⟨deal, hord, fun t => ?_⟩
+  obtain ⟨hmap, hlive⟩ := htr 56 deal hst
+  by_cases ht : t < 56
+  · exact hlive t ht
+  · rw [show t = 56 + (t - 56) by omega, hadd]
+    have hloop : ∀ u p, cmap cat p = after 56 (cmap cat deal) → live (after u p) = true := fun u => by
+      induction u using Nat.strong_induction_on with
+      | h u ih =>
+        intro p hp
+        obtain ⟨hm, hl⟩ := htr 20 p (hp ▸ hcy)
+        by_cases hu : u < 20
+        · exact hl u hu
+        · rw [show u = 20 + (u - 20) by omega, hadd]; exact ih (u - 20) (by omega) _ (by rw [hm, hp, hret])
+    exact hloop (t - 56) (after 56 deal) hmap
