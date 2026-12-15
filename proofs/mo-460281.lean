@@ -1,106 +1,55 @@
 import OMAStatements.S_mo_460281
 
-open Set
+open Set OMA.S_mo_460281
 open scoped ContDiff
 
-namespace Counterexample460281
-
-open OMA.S_mo_460281
-
-noncomputable def saddle (z : Space 2) : ℝ := z 0 * z 1
-
-lemma grad_saddle_zero (z : Space 2) : grad saddle z 0 = z 1 := by
-  have h : (1 : Fin 2) ≠ 0 := by decide
-  simpa only [grad, saddle, Function.update_self, Function.update_of_ne h, id_eq, one_mul]
-    using ((hasDerivAt_id (z 0)).mul_const (z 1)).deriv
-
-lemma grad_saddle_one (z : Space 2) : grad saddle z 1 = z 0 := by
-  have h : (0 : Fin 2) ≠ 1 := by decide
-  simpa only [grad, saddle, Function.update_self, Function.update_of_ne h, id_eq, mul_one]
-    using ((hasDerivAt_id (z 1)).const_mul (z 0)).deriv
-
-lemma grad_neg_saddle (z : Space 2) (i : Fin 2) :
-    grad (fun x => -saddle x) z i = -(grad saddle z i) := by
-  simp [grad]
-
-lemma horizontal_mem (z : Space 2) :
-    z ∈ Icc ![-1, 0] ![1, 0] ↔ -1 ≤ z 0 ∧ z 0 ≤ 1 ∧ z 1 = 0 := by
-  simp only [mem_Icc, Pi.le_def, Fin.forall_fin_two, Matrix.cons_val_zero,
-    Matrix.cons_val_one]
-  constructor
-  · rintro ⟨⟨h₀, h₁⟩, h₂, h₃⟩
-    exact ⟨h₀, h₂, le_antisymm h₃ h₁⟩
-  · rintro ⟨h₀, h₁, h₂⟩
-    simp [h₀, h₁, h₂]
-
-lemma vertical_mem (z : Space 2) :
-    z ∈ Icc ![0, -1] ![0, 1] ↔ z 0 = 0 ∧ -1 ≤ z 1 ∧ z 1 ≤ 1 := by
-  simp only [mem_Icc, Pi.le_def, Fin.forall_fin_two, Matrix.cons_val_zero,
-    Matrix.cons_val_one]
-  constructor
-  · rintro ⟨⟨h₀, h₁⟩, h₂, h₃⟩
-    exact ⟨le_antisymm h₂ h₀, h₁, h₃⟩
-  · rintro ⟨h₀, h₁, h₂⟩
-    simp [h₀, h₁, h₂]
-
-end Counterexample460281
-
-open OMA.S_mo_460281 Counterexample460281
-
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_460281.main) := by
-  intro conjecture
+  intro H
+  let u : Space 2 → ℝ := fun z => z 0 * z 1
   let C : Set (Space 2) := Icc ![-1, 0] ![1, 0]
   let D : Set (Space 2) := Icc ![0, -1] ![0, 1]
+  have g0 (z : Space 2) : grad u z 0 = z 1 := by
+    simpa [grad, u, Function.update_of_ne (by decide : (1 : Fin 2) ≠ 0)]
+      using ((hasDerivAt_id (z 0)).mul_const (z 1)).deriv
+  have g1 (z : Space 2) : grad u z 1 = z 0 := by
+    simpa [grad, u, Function.update_of_ne (by decide : (0 : Fin 2) ≠ 1)]
+      using ((hasDerivAt_id (z 1)).const_mul (z 0)).deriv
+  have gn (z : Space 2) i : grad (fun x => -u x) z i = -grad u z i := by simp [grad]
+  have hC z : z ∈ C ↔ -1 ≤ z 0 ∧ z 0 ≤ 1 ∧ z 1 = 0 := by
+    simp only [C, mem_Icc, Pi.le_def, Fin.forall_fin_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+    exact ⟨fun ⟨⟨a, b⟩, c, d⟩ => ⟨a, c, le_antisymm d b⟩, fun ⟨a, b, c⟩ => by simp [a, b, c]⟩
+  have hD z : z ∈ D ↔ z 0 = 0 ∧ -1 ≤ z 1 ∧ z 1 ≤ 1 := by
+    simp only [D, mem_Icc, Pi.le_def, Fin.forall_fin_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+    exact ⟨fun ⟨⟨a, b⟩, c, d⟩ => ⟨le_antisymm c a, b, d⟩, fun ⟨a, b, c⟩ => by simp [a, b, c]⟩
   have hc : Convex ℝ C := convex_Icc _ _
-  have hd : Convex ℝ D := convex_Icc _ _
-  have hs : ContDiff ℝ ∞ saddle :=
-    (contDiff_apply ℝ ℝ 0).mul (contDiff_apply ℝ ℝ 1)
-  have hu_zero (x : Space 2) (hx : x ∈ C) : saddle x = 0 := by
-    simp [saddle, ((horizontal_mem x).1 hx).2.2]
-  have hu : ConvexOn ℝ C saddle := by
-    refine ⟨hc, ?_⟩
-    intro x hx y hy a b ha hb hab
-    rw [hu_zero x hx, hu_zero y hy, hu_zero _ (hc hx hy ha hb hab)]
-    simp
-  have hv : ConvexOn ℝ C (fun x => -saddle x) := by
-    refine ⟨hc, ?_⟩
-    intro x hx y hy a b ha hb hab
-    simp [hu_zero x hx, hu_zero y hy, hu_zero _ (hc hx hy ha hb hab)]
-  have hu_image : grad saddle '' C = D := by
-    ext z
-    constructor
+  have hu0 x (hx : x ∈ C) : u x = 0 := by simp [u, ((hC x).1 hx).2.2]
+  have hu : ConvexOn ℝ C u := ⟨hc, fun x hx y hy _ _ ha hb hab => by
+    simp [hu0 x hx, hu0 y hy, hu0 _ (hc hx hy ha hb hab)]⟩
+  have hv : ConvexOn ℝ C (fun x => -u x) := ⟨hc, fun x hx y hy _ _ ha hb hab => by
+    simp [hu0 x hx, hu0 y hy, hu0 _ (hc hx hy ha hb hab)]⟩
+  have hs : ContDiff ℝ ∞ u := (contDiff_apply ℝ ℝ 0).mul (contDiff_apply ℝ ℝ 1)
+  have him : grad u '' C = D := by
+    ext z; constructor
     · rintro ⟨x, hx, rfl⟩
-      obtain ⟨h₀, h₁, h₂⟩ := (horizontal_mem x).1 hx
-      exact (vertical_mem _).2 (by simpa [grad_saddle_zero, grad_saddle_one] using
-        (show x 1 = 0 ∧ -1 ≤ x 0 ∧ x 0 ≤ 1 from ⟨h₂, h₀, h₁⟩))
+      obtain ⟨h0, h1, h2⟩ := (hC x).1 hx
+      exact (hD _).2 ⟨by simp [g0, h2], by simp [g1, h0], by simp [g1, h1]⟩
     · intro hz
-      obtain ⟨h₀, h₁, h₂⟩ := (vertical_mem z).1 hz
-      refine ⟨![z 1, 0], (horizontal_mem _).2 ?_, ?_⟩
-      · simpa using (show -1 ≤ z 1 ∧ z 1 ≤ 1 from ⟨h₁, h₂⟩)
-      · apply funext
-        exact Fin.forall_fin_two.2 (by simp [grad_saddle_zero, grad_saddle_one, h₀])
-  have hv_image : grad (fun x => -saddle x) '' C = D := by
-    ext z
-    constructor
+      obtain ⟨h0, h1, h2⟩ := (hD z).1 hz
+      exact ⟨![z 1, 0], (hC _).2 (by simp [h1, h2]), funext (Fin.forall_fin_two.2 (by simp [g0, g1, h0]))⟩
+  have hvm : grad (fun x => -u x) '' C = D := by
+    ext z; constructor
     · rintro ⟨x, hx, rfl⟩
-      obtain ⟨h₀, h₁, h₂⟩ := (horizontal_mem x).1 hx
-      apply (vertical_mem _).2
-      rw [grad_neg_saddle, grad_neg_saddle, grad_saddle_zero, grad_saddle_one, h₂, neg_zero]
-      exact ⟨rfl, by linarith, by linarith⟩
+      obtain ⟨h0, h1, h2⟩ := (hC x).1 hx
+      exact (hD _).2 ⟨by simp [gn, g0, h2], by simp [gn, g1]; linarith, by simp [gn, g1]; linarith⟩
     · intro hz
-      obtain ⟨h₀, h₁, h₂⟩ := (vertical_mem z).1 hz
-      refine ⟨![-z 1, 0], (horizontal_mem _).2 ?_, ?_⟩
-      · exact ⟨by simpa using (show -1 ≤ -z 1 by linarith),
-          by simpa using (show -z 1 ≤ 1 by linarith), rfl⟩
-      · apply funext
-        exact Fin.forall_fin_two.2 (by
-          simp [grad_neg_saddle, grad_saddle_zero, grad_saddle_one, h₀])
-  have heq := conjecture 2 C D saddle (fun x => -saddle x) isCompact_Icc hc hs hs.neg
-    hu hv hu_image hv_image hd (1/2) (by constructor <;> norm_num)
-  have hpoint : (![0, 1] : Space 2) ∈ D := (vertical_mem _).2 (by norm_num)
-  rw [← heq] at hpoint
-  obtain ⟨x, _, hx⟩ := hpoint
-  have hcoord := congrArg (fun z : Space 2 => z 1) hx
-  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, grad_neg_saddle, grad_saddle_one,
-    Matrix.cons_val_one, Matrix.cons_val_zero] at hcoord
-  linarith only [hcoord]
+      obtain ⟨h0, h1, h2⟩ := (hD z).1 hz
+      exact ⟨![-z 1, 0], (hC _).2 ⟨by simp; linarith, by simp; linarith, rfl⟩,
+        funext (Fin.forall_fin_two.2 (by simp [gn, g0, g1, h0]))⟩
+  have heq := H 2 C D u (fun x => -u x) isCompact_Icc hc hs hs.neg hu hv him hvm (convex_Icc _ _)
+    (1 / 2) (by norm_num)
+  have hp : (![0, 1] : Space 2) ∈ D := (hD _).2 (by norm_num)
+  rw [← heq] at hp
+  obtain ⟨x, _, hx⟩ := hp
+  have h := congrFun hx 1
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, gn, g1, Matrix.cons_val_one, Matrix.cons_val_zero] at h
+  linarith
