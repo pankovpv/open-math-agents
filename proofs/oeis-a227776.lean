@@ -9,102 +9,58 @@ import OMAStatements.S_oeis_a227776
 -- s(m)(6m^2+1) <= 6m^2. So c/d = 6n^2/(6n^2+1) splits s(n) < s(n+1), and for d <= 6n^2 every
 -- c/d < 1 has c/d <= 1 - 1/d <= 1 - 1/(6n^2) < s(n).
 
-namespace M03A227776
-
-open OMA.S_oeis_a227776
-
-theorem sbounds (m : ℕ) (hm : 1 ≤ m) :
-    1 - (1 / (m : ℝ)) ^ 2 / 6 < s m ∧ s m < 1 ∧
-      s m * (6 * (m : ℝ) ^ 2 + 1) ≤ 6 * (m : ℝ) ^ 2 := by
-  have hM : (1 : ℝ) ≤ (m : ℝ) := mod_cast hm
-  have hM0 : (0 : ℝ) < (m : ℝ) := by linarith [hM]
-  obtain ⟨t, ht⟩ : ∃ t : ℝ, t = 1 / (m : ℝ) := ⟨_, rfl⟩
-  have hs : s m = (m : ℝ) * Real.sin t := by
-    unfold s
-    rw [ht]
-  rw [hs, ← ht]
-  have h : (m : ℝ) * t = 1 := by
-    rw [ht, mul_one_div_cancel hM0.ne']
-  have ht0 : 0 < t := by rw [ht]; positivity
-  have ht1 : t ≤ 1 := by nlinarith
-  have hsl := Real.sin_gt_sub_cube ht0
-  have hslt := Real.sin_lt ht0
-  have hsu0 := Real.sin_bound (show |t| ≤ 1 by rw [abs_of_pos ht0]; exact ht1)
-  rw [abs_of_pos ht0] at hsu0
-  have hsu : Real.sin t ≤ t - t ^ 3 / 6 + t ^ 5 / 100 := by linarith [(abs_le.mp hsu0).2]
-  have hA : Real.sin t * (6 + t ^ 2) ≤ 6 * t := by
-    have ht2 : t ^ 2 ≤ 1 := by nlinarith
-    nlinarith [mul_le_mul_of_nonneg_right hsu (by positivity : (0 : ℝ) ≤ 6 + t ^ 2),
-      mul_nonneg (pow_nonneg ht0.le 5) (sub_nonneg.2 ht2), pow_nonneg ht0.le 5]
-  have e0 : (m : ℝ) * (t - t ^ 3 / 6) = 1 - t ^ 2 / 6 := by
-    linear_combination (1 - t ^ 2 / 6) * h
-  have e1 : (m : ℝ) * Real.sin t * (6 * (m : ℝ) ^ 2 + 1) =
-      (m : ℝ) ^ 3 * (Real.sin t * (6 + t ^ 2)) := by
-    linear_combination (-(Real.sin t) * (m : ℝ) * ((m : ℝ) * t + 1)) * h
-  have e2 : 6 * (m : ℝ) ^ 2 = (m : ℝ) ^ 3 * (6 * t) := by
-    linear_combination (-6 * (m : ℝ) ^ 2) * h
-  have p3 := mul_le_mul_of_nonneg_left hA (pow_nonneg hM0.le 3)
-  have p4 := mul_lt_mul_of_pos_left hsl hM0
-  have p5 := mul_lt_mul_of_pos_left hslt hM0
-  refine ⟨?_, ?_, ?_⟩
-  · linarith [p4, e0]
-  · linarith [p5, h]
-  · linarith [e1, e2, p3]
-
-theorem main' (n : ℕ) (hn : 1 ≤ n) :
-    s n < s (n + 1) ∧ IsLeast {d : ℕ | IsSplitter (s n) (s (n + 1)) d} (a n) := by
-  have hN : (1 : ℝ) ≤ (n : ℝ) := mod_cast hn
-  have hN0 : (0 : ℝ) < (n : ℝ) := by linarith [hN]
-  obtain ⟨hl1, -, hU1⟩ := sbounds n hn
-  obtain ⟨hl2, hu2, -⟩ := sbounds (n + 1) (by omega)
+open OMA.S_oeis_a227776 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a227776.main := by
+  have hsb (m : ℕ) (hm : 1 ≤ m) :
+      1 - (1 / (m : ℝ)) ^ 2 / 6 < s m ∧ s m < 1 ∧ s m * (6 * (m : ℝ) ^ 2 + 1) ≤ 6 * (m : ℝ) ^ 2 := by
+    have hM : (1 : ℝ) ≤ m := mod_cast hm
+    have hM0 : (0 : ℝ) < m := by linarith
+    set t : ℝ := 1 / m
+    have h : (m : ℝ) * t = 1 := mul_one_div_cancel hM0.ne'
+    have ht0 : 0 < t := by positivity
+    have hsu0 := Real.sin_bound (show |t| ≤ 1 by rw [abs_of_pos ht0]; nlinarith)
+    rw [abs_of_pos ht0] at hsu0
+    have hsu : Real.sin t ≤ t - t ^ 3 / 6 + t ^ 5 / 100 := by linarith [(abs_le.mp hsu0).2]
+    have hA : Real.sin t * (6 + t ^ 2) ≤ 6 * t := by
+      have ht2 : t ^ 2 ≤ 1 := by nlinarith
+      nlinarith [mul_le_mul_of_nonneg_right hsu (by positivity : (0 : ℝ) ≤ 6 + t ^ 2),
+        mul_nonneg (pow_nonneg ht0.le 5) (sub_nonneg.2 ht2), pow_nonneg ht0.le 5]
+    refine ⟨?_, ?_, ?_⟩
+    · have := mul_lt_mul_of_pos_left (Real.sin_gt_sub_cube ht0) hM0
+      have e0 : (m : ℝ) * (t - t ^ 3 / 6) = 1 - t ^ 2 / 6 := by linear_combination (1 - t ^ 2 / 6) * h
+      unfold s; linarith
+    · have := mul_lt_mul_of_pos_left (Real.sin_lt ht0) hM0; unfold s; linarith
+    · have p3 := mul_le_mul_of_nonneg_left hA (pow_nonneg hM0.le 3)
+      have e1 : (m : ℝ) * Real.sin t * (6 * (m : ℝ) ^ 2 + 1) = (m : ℝ) ^ 3 * (Real.sin t * (6 + t ^ 2)) := by
+        linear_combination (-(Real.sin t) * m * (m * t + 1)) * h
+      have e2 : 6 * (m : ℝ) ^ 2 = (m : ℝ) ^ 3 * (6 * t) := by linear_combination (-6 * (m : ℝ) ^ 2) * h
+      unfold s; linarith
+  intro n hn
+  have hN0 : (0 : ℝ) < n := by exact_mod_cast (by omega : 0 < n)
+  obtain ⟨hl1, -, hU1⟩ := hsb n hn
+  obtain ⟨hl2, hu2, -⟩ := hsb (n + 1) (by omega)
   have hl2' : 1 - (1 / ((n : ℝ) + 1)) ^ 2 / 6 < s (n + 1) := mod_cast hl2
   have hpos : (0 : ℝ) < 6 * (n : ℝ) ^ 2 + 1 := by positivity
-  have hmid1 : s n ≤ 6 * (n : ℝ) ^ 2 / (6 * (n : ℝ) ^ 2 + 1) :=
-    (le_div_iff₀ hpos).2 hU1
+  have hmid1 : s n ≤ 6 * (n : ℝ) ^ 2 / (6 * (n : ℝ) ^ 2 + 1) := (le_div_iff₀ hpos).2 hU1
   have hmid2 : 6 * (n : ℝ) ^ 2 / (6 * (n : ℝ) ^ 2 + 1) < s (n + 1) := by
-    have hq : 6 * (n : ℝ) ^ 2 / (6 * (n : ℝ) ^ 2 + 1) ≤
-        1 - (1 / ((n : ℝ) + 1)) ^ 2 / 6 := by
-      rw [div_le_iff₀ hpos]
-      obtain ⟨u, hu⟩ : ∃ u : ℝ, u = 1 / ((n : ℝ) + 1) := ⟨_, rfl⟩
-      rw [← hu]
-      have hmu : ((n : ℝ) + 1) * u = 1 := by
-        rw [hu, mul_one_div_cancel (by positivity)]
-      have hmu2 : ((n : ℝ) + 1) ^ 2 * u ^ 2 = 1 := by
-        linear_combination (((n : ℝ) + 1) * u + 1) * hmu
-      have hle : u ^ 2 * (6 * (n : ℝ) ^ 2 + 1) ≤ u ^ 2 * (6 * ((n : ℝ) + 1) ^ 2) :=
-        mul_le_mul_of_nonneg_left (by nlinarith [hN0]) (sq_nonneg u)
-      linarith [hle, hmu2]
-    linarith [hq, hl2']
-  refine ⟨by linarith [hmid1, hmid2], ?_, fun d hd => ?_⟩
-  · unfold IsSplitter a
-    refine ⟨by positivity, 6 * (n : ℤ) ^ 2, ?_, ?_⟩
-    · push_cast
-      linarith [hmid1]
-    · push_cast
-      linarith [hmid2]
-  · obtain ⟨hd0, c, hc1, hc2⟩ := hd
-    unfold a
-    by_contra hlt
-    have hD0 : (0 : ℝ) < (d : ℝ) := mod_cast hd0
-    have hDle : (d : ℝ) ≤ 6 * (n : ℝ) ^ 2 := mod_cast (by omega : d ≤ 6 * n ^ 2)
-    have hcd'' : (c : ℝ) ≤ (d : ℝ) - 1 := by
-      have h1 := (div_lt_one hD0).mp (by linarith [hc2, hu2] : (c : ℝ) / d < 1)
-      have : c < (d : ℤ) := mod_cast h1
-      exact_mod_cast (by omega : c ≤ (d : ℤ) - 1)
-    obtain ⟨t, ht⟩ : ∃ t : ℝ, t = 1 / (n : ℝ) := ⟨_, rfl⟩
-    rw [← ht] at hl1
-    have hnt : (n : ℝ) * t = 1 := by
-      rw [ht, mul_one_div_cancel hN0.ne']
-    have hnt2 : (n : ℝ) ^ 2 * t ^ 2 = 1 := by
-      linear_combination ((n : ℝ) * t + 1) * hnt
-    have hDt : (d : ℝ) * t ^ 2 ≤ 6 := by
-      linarith [mul_le_mul_of_nonneg_right hDle (sq_nonneg t), hnt2]
-    have hcD : (c : ℝ) / (d : ℝ) ≤ 1 - t ^ 2 / 6 := by
-      rw [div_le_iff₀ hD0]
-      linarith [hcd'', hDt]
-    linarith [hc1, hcD, hl1]
-
-end M03A227776
-
-open OMA.S_oeis_a227776 M03A227776 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a227776.main := main'
+    have hq : 6 * (n : ℝ) ^ 2 / (6 * (n : ℝ) ^ 2 + 1) ≤ 1 - (1 / ((n : ℝ) + 1)) ^ 2 / 6 := by
+      rw [div_le_iff₀ hpos]; set u : ℝ := 1 / ((n : ℝ) + 1)
+      have hmu : ((n : ℝ) + 1) * u = 1 := mul_one_div_cancel (by positivity)
+      have hmu2 : ((n : ℝ) + 1) ^ 2 * u ^ 2 = 1 := by linear_combination (((n : ℝ) + 1) * u + 1) * hmu
+      have hle := mul_le_mul_of_nonneg_left (show 6 * (n : ℝ) ^ 2 + 1 ≤ 6 * ((n : ℝ) + 1) ^ 2 by nlinarith) (sq_nonneg u)
+      linarith
+    linarith
+  refine ⟨by linarith, by unfold IsSplitter a; exact ⟨by positivity, 6 * (n : ℤ) ^ 2, by push_cast; linarith, by push_cast; linarith⟩,
+    fun d ⟨hd0, c, hc1, hc2⟩ => ?_⟩
+  unfold a; by_contra hlt
+  have hD0 : (0 : ℝ) < d := mod_cast hd0
+  have hDle : (d : ℝ) ≤ 6 * (n : ℝ) ^ 2 := mod_cast (by omega : d ≤ 6 * n ^ 2)
+  have hcd : (c : ℝ) ≤ (d : ℝ) - 1 := by
+    have : c < (d : ℤ) := mod_cast (div_lt_one hD0).mp (by linarith : (c : ℝ) / d < 1)
+    exact_mod_cast (by omega : c ≤ (d : ℤ) - 1)
+  set t : ℝ := 1 / n
+  have hnt : (n : ℝ) * t = 1 := mul_one_div_cancel hN0.ne'
+  have hnt2 : (n : ℝ) ^ 2 * t ^ 2 = 1 := by linear_combination ((n : ℝ) * t + 1) * hnt
+  have hDt : (d : ℝ) * t ^ 2 ≤ 6 := by linarith [mul_le_mul_of_nonneg_right hDle (sq_nonneg t)]
+  have hcD : (c : ℝ) / d ≤ 1 - t ^ 2 / 6 := (div_le_iff₀ hD0).2 (by linarith)
+  linarith
