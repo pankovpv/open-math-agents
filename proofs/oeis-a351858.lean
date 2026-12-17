@@ -10,57 +10,26 @@ import OMAStatements.S_oeis_a351858
 -- each term with 2k > n has no coefficient of x^n. For 2k <= n the coefficient of x^n is
 -- C(3n,k) C(n-k, n-2k) = C(3n,k) C(n-k,k).
 
-namespace OMA.A351858
-
-open PowerSeries Finset
-
-lemma coeff_one_add_X_pow (d k : ℕ) :
-    coeff k (((1 : ℚ⟦X⟧) + X) ^ d) = (d.choose k : ℚ) := by
-  have h : ((1 : ℚ⟦X⟧) + X) ^ d
-      = (((1 : Polynomial ℚ) + Polynomial.X) ^ d).toPowerSeries := by
-    simp
-  rw [h, Polynomial.coeff_coe, Polynomial.coeff_one_add_X_pow]
-
-lemma unit_cancel (m : ℕ) :
-    ((1 : ℚ⟦X⟧) + X) ^ m * (((1 : ℚ⟦X⟧) + X) ^ m)⁻¹ = 1 := by
-  apply PowerSeries.mul_inv_cancel
-  simp
-
-theorem formula (n : ℕ) :
-    OMA.S_oeis_a351858.a n
-      = ∑ k ∈ range (n / 2 + 1), ((3 * n).choose k : ℚ) * ((n - k).choose k : ℚ) := by
-  unfold OMA.S_oeis_a351858.a
-  rw [show ((1 : ℚ⟦X⟧) + X + X ^ 2) = X ^ 2 + (1 + X) by ring, add_pow, sum_mul, map_sum]
-  have hterm : ∀ k ∈ range (3 * n + 1),
-      coeff n ((X ^ 2) ^ k * ((1 : ℚ⟦X⟧) + X) ^ (3 * n - k) * ((3 * n).choose k : ℚ⟦X⟧)
-          * (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹)
-        = if k ∈ range (n / 2 + 1)
-            then ((3 * n).choose k : ℚ) * ((n - k).choose k : ℚ) else 0 := by
-    intro k hk
-    have hre : (X ^ 2) ^ k * ((1 : ℚ⟦X⟧) + X) ^ (3 * n - k) * ((3 * n).choose k : ℚ⟦X⟧)
-          * (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹
-        = X ^ (2 * k) * (((3 * n).choose k : ℚ⟦X⟧) * (((1 : ℚ⟦X⟧) + X) ^ (3 * n - k)
-            * (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹)) := by
-      rw [← pow_mul]
-      ring
-    have hm : k ∈ range (n / 2 + 1) ↔ 2 * k ≤ n := by rw [mem_range]; omega
-    rw [hre, coeff_X_pow_mul']
-    simp only [hm]
-    split_ifs
-    · have hpow : ((1 : ℚ⟦X⟧) + X) ^ (3 * n - k) * (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹
-          = ((1 : ℚ⟦X⟧) + X) ^ (n - k) := by
-        rw [show 3 * n - k = (n - k) + 2 * n by omega, pow_add, mul_assoc, unit_cancel, mul_one]
-      rw [hpow, ← map_natCast (C (R := ℚ)), coeff_C_mul, coeff_one_add_X_pow]
-      congr 1
-      rw [show n - 2 * k = (n - k) - k by omega, Nat.choose_symm (by omega)]
+open PowerSeries Finset OMA.S_oeis_a351858 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a351858.main := by
+  intro n
+  rw [a, show (1 : ℚ⟦X⟧) + X + X ^ 2 = X ^ 2 + (1 + X) by ring, add_pow, sum_mul, map_sum]
+  have ht k (hk : k ∈ range (3 * n + 1)) :
+      coeff n ((X ^ 2) ^ k * ((1 : ℚ⟦X⟧) + X) ^ (3 * n - k) * ((3 * n).choose k : ℚ⟦X⟧) *
+        (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹) =
+        if k ∈ range (n / 2 + 1) then ((3 * n).choose k : ℚ) * (n - k).choose k else 0 := by
+    rw [show (X ^ 2) ^ k * ((1 : ℚ⟦X⟧) + X) ^ (3 * n - k) * ((3 * n).choose k : ℚ⟦X⟧) *
+          (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹ =
+          X ^ (2 * k) * (((3 * n).choose k : ℚ⟦X⟧) * (((1 : ℚ⟦X⟧) + X) ^ (3 * n - k) *
+          (((1 : ℚ⟦X⟧) + X) ^ (2 * n))⁻¹)) by rw [← pow_mul]; ring,
+      coeff_X_pow_mul']
+    simp only [show (k ∈ range (n / 2 + 1)) ↔ 2 * k ≤ n by rw [mem_range]; omega]
+    split_ifs with h
+    · rw [show 3 * n - k = n - k + 2 * n by omega, pow_add, mul_assoc,
+        PowerSeries.mul_inv_cancel _ (by simp), mul_one, ← map_natCast (C (R := ℚ)), coeff_C_mul,
+        show ((1 : ℚ⟦X⟧) + X) ^ (n - k) = (((1 : Polynomial ℚ) + Polynomial.X) ^ (n - k)).toPowerSeries by simp,
+        Polynomial.coeff_coe, Polynomial.coeff_one_add_X_pow,
+        show n - 2 * k = n - k - k by omega, Nat.choose_symm (by omega)]
     · rfl
-  rw [sum_congr rfl hterm, sum_ite_mem]
-  congr 1
-  ext k
-  simp only [mem_inter, mem_range]
-  omega
-
-end OMA.A351858
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a351858.main :=
-  OMA.A351858.formula
+  rw [sum_congr rfl ht, sum_ite_mem]
+  congr 1; ext k; simp only [mem_inter, mem_range]; omega
