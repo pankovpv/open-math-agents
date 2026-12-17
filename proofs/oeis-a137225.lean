@@ -1,82 +1,63 @@
 import OMAStatements.S_oeis_a137225
+open OMA.S_oeis_a137225
 
-namespace OMA.S_oeis_a137225
-
-private def leastTernary : ℕ → ℕ
+private def L : ℕ → ℕ
   | 0 => 0
   | 1 => 1
-  | n + 2 => 3 * leastTernary n + 2
+  | n + 2 => 3 * L n + 2
 
-private lemma adjacent (n : ℕ) : leastTernary n < leastTernary (n + 1) ∧ leastTernary (n + 1) ≤ 3 * leastTernary n + 1 := by
+private lemma adj (n : ℕ) : L n < L (n + 1) ∧ L (n + 1) ≤ 3 * L n + 1 := by
   induction n with
   | zero => decide
-  | succ n ih =>
-    change leastTernary (n + 1) < 3 * leastTernary n + 2 ∧ 3 * leastTernary n + 2 ≤ 3 * leastTernary (n + 1) + 1
-    omega
+  | succ n ih => change L (n + 1) < 3 * L n + 2 ∧ 3 * L n + 2 ≤ 3 * L (n + 1) + 1; omega
 
-private lemma digitSum : ∀ n, (Nat.digits 3 (leastTernary n)).sum = n
+private lemma dsum : ∀ n, (Nat.digits 3 (L n)).sum = n
   | 0 => rfl
   | 1 => by decide
   | n + 2 => by
-    have h : 0 < 3 * leastTernary n + 2 := by omega
-    rw [leastTernary, Nat.digits_def' (by decide : 1 < 3) h, List.sum_cons,
-      show (3 * leastTernary n + 2) % 3 = 2 by omega, show (3 * leastTernary n + 2) / 3 = leastTernary n by omega,
-      digitSum n, Nat.add_comm]
+    rw [L, Nat.digits_def' (by decide) (by omega), List.sum_cons,
+      show (3 * L n + 2) % 3 = 2 by omega, show (3 * L n + 2) / 3 = L n by omega, dsum n, Nat.add_comm]
 
-private lemma least (x : ℕ) : leastTernary ((Nat.digits 3 x).sum) ≤ x := by
+private lemma lst (x : ℕ) : L (Nat.digits 3 x).sum ≤ x := by
   induction x using Nat.strong_induction_on with
   | h x ih =>
-    by_cases hx : 0 < x
+    rcases x.eq_zero_or_pos with rfl | hx
+    · exact le_rfl
     · have hq := ih (x / 3) (by omega)
-      rw [Nat.digits_def' (by decide : 1 < 3) hx, List.sum_cons, Nat.add_comm]
+      rw [Nat.digits_def' (by decide) hx, List.sum_cons, Nat.add_comm]
       generalize (Nat.digits 3 (x / 3)).sum = n at hq ⊢
-      have h1 := (adjacent n).2
-      have h2 : leastTernary (n + 2) = 3 * leastTernary n + 2 := rfl
-      have hm := Nat.mod_lt x (by decide : 0 < 3)
+      have h1 := (adj n).2
+      have h2 : L (n + 2) = 3 * L n + 2 := rfl
       have he := Nat.div_add_mod x 3
       rcases (show x % 3 = 0 ∨ x % 3 = 1 ∨ x % 3 = 2 by omega) with h | h | h <;>
         simp only [h, Nat.add_zero] <;> omega
-    · have : x = 0 := by omega
-      subst x
-      exact Nat.le_refl 0
 
-private lemma forms (m : ℕ) : leastTernary (2 * m) = 3 ^ m - 1 ∧ leastTernary (2 * m + 1) = 2 * 3 ^ m - 1 := by
+private lemma fm (m : ℕ) : L (2 * m) = 3 ^ m - 1 ∧ L (2 * m + 1) = 2 * 3 ^ m - 1 := by
   induction m with
   | zero => decide
   | succ m ih =>
-    have hp : 0 < 3 ^ m := by positivity
-    rw [show 2 * (m + 1) = 2 * m + 2 by omega,
-      show 2 * m + 2 + 1 = (2 * m + 1) + 2 by omega]
-    simp only [leastTernary, pow_succ, ih.1, ih.2]
-    omega
+    have : 0 < 3 ^ m := by positivity
+    rw [show 2 * (m + 1) = 2 * m + 2 by omega, show 2 * m + 2 + 1 = 2 * m + 1 + 2 by omega]
+    simp only [L, pow_succ, ih.1, ih.2]; omega
 
-private lemma member (n : ℕ) : InA062318 (leastTernary n) := by
+private lemma mem (n : ℕ) : InA062318 (L n) := by
   obtain ⟨m, rfl | rfl⟩ := Nat.even_or_odd' n
-  · exact ⟨m, Or.inl (forms m).1⟩
-  · exact ⟨m, Or.inr (forms m).2⟩
+  · exact ⟨m, Or.inl (fm m).1⟩
+  · exact ⟨m, Or.inr (fm m).2⟩
 
-theorem result (k : ℕ) : T k 3 = A062318 (k + 1) := by
-  have hT : T k 3 = leastTernary k := by
-    unfold T
-    refine le_antisymm (Nat.sInf_le (digitSum k)) ?_
-    have h := Nat.sInf_mem
-      (⟨leastTernary k, digitSum k⟩ : {x : ℕ | (Nat.digits 3 x).sum = k}.Nonempty)
-    have hs : (Nat.digits 3 (sInf {x : ℕ | (Nat.digits 3 x).sum = k})).sum = k := h
-    simpa only [hs] using least (sInf {x : ℕ | (Nat.digits 3 x).sum = k})
-  have hm : StrictMono leastTernary := strictMono_nat_of_lt_succ fun n => (adjacent n).1
-  have hi := Set.infinite_of_injective_forall_mem (s := Set.ofPred InA062318) hm.injective member
-  have hr : ∀ x, InA062318 x → x ∈ Set.range leastTernary := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a137225.main := fun k _ => by
+  have hT : T k 3 = L k := by
+    unfold T; refine le_antisymm (Nat.sInf_le (dsum k)) ?_
+    have h : (Nat.digits 3 (sInf {x : ℕ | (Nat.digits 3 x).sum = k})).sum = k :=
+      Nat.sInf_mem (s := {x : ℕ | (Nat.digits 3 x).sum = k}) ⟨L k, dsum k⟩
+    simpa only [h] using lst (sInf {x : ℕ | (Nat.digits 3 x).sum = k})
+  have hm : StrictMono L := strictMono_nat_of_lt_succ fun n => (adj n).1
+  have hi := Set.infinite_of_injective_forall_mem (s := Set.ofPred InA062318) hm.injective mem
+  have hr : ∀ x, InA062318 x → x ∈ Set.range L := by
     rintro x ⟨m, rfl | rfl⟩
-    · exact ⟨2 * m, (forms m).1⟩
-    · exact ⟨2 * m + 1, (forms m).2⟩
-  have htrue : (fun n => InA062318 (leastTernary n)) = fun _ => True := by
-    funext n
-    exact propext ⟨fun _ => trivial, fun _ => member n⟩
+    · exact ⟨2 * m, (fm m).1⟩
+    · exact ⟨2 * m + 1, (fm m).2⟩
+  have ht : (fun n => InA062318 (L n)) = fun _ => True :=
+    funext fun n => propext ⟨fun _ => trivial, fun _ => mem n⟩
   rw [hT, A062318, Nat.add_sub_cancel]
-  simpa only [htrue, Nat.nth_true] using
-    Nat.nth_comp_of_strictMono (n := k) hm hr (fun h => (hi h).elim)
-
-end OMA.S_oeis_a137225
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a137225.main :=
-  fun k _ => OMA.S_oeis_a137225.result k
+  simpa only [ht, Nat.nth_true] using Nat.nth_comp_of_strictMono (n := k) hm hr fun h => (hi h).elim
